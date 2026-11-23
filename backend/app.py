@@ -395,7 +395,8 @@ def listar_grupos_gestion():
             cursor.execute("""
                 SELECT g.id_grupo, g.periodo, g.codigo, g.codigo_asignatura,
                        g.id_asignatura, a.nombre AS asignatura, a.semestre,
-                       g.cupo_maximo, g.activo, p.nombre AS programa
+                       g.cupo_maximo, g.activo, p.nombre AS programa,
+                       g.cantidad_estudiantes, g.cantidad_actualizada_en
                 FROM public.grupos g
                 JOIN public.asignaturas a ON a.id_asignatura=g.id_asignatura
                 JOIN public.programas_academicos p ON p.id_programa=a.id_programa
@@ -403,8 +404,13 @@ def listar_grupos_gestion():
             """)
             filas = cursor.fetchall()
         campos = ("id_grupo", "periodo", "codigo", "codigo_asignatura", "id_asignatura",
-                  "asignatura", "semestre", "cupo_maximo", "activo", "programa")
-        return jsonify({"grupos": [dict(zip(campos, fila)) for fila in filas]}), 200
+                  "asignatura", "semestre", "cupo_maximo", "activo", "programa",
+                  "cantidad_estudiantes", "cantidad_actualizada_en")
+        grupos = [dict(zip(campos, fila)) for fila in filas]
+        for g in grupos:
+            fecha = g["cantidad_actualizada_en"]
+            g["cantidad_actualizada_en"] = fecha.strftime("%Y-%m-%d %H:%M") if fecha else None
+        return jsonify({"grupos": grupos}), 200
     except Exception:
         app.logger.exception("Error al consultar grupos")
         return jsonify({"mensaje": "No fue posible consultar los grupos."}), 500
@@ -509,14 +515,19 @@ def actualizar_grupo_gestion(id_grupo):
             """, (id_asignatura,))
             if cursor.fetchone() is None:
                 return jsonify({"mensaje": "La asignatura seleccionada no está disponible."}), 404
+            # HU14: el cupo no puede quedar por debajo de los estudiantes ya registrados.
+            cursor.execute("SELECT cantidad_estudiantes FROM public.grupos WHERE id_grupo=%s FOR UPDATE;", (id_grupo,))
+            actual = cursor.fetchone()
+            if actual is None:
+                return jsonify({"mensaje": "El grupo no existe."}), 404
+            if cupo < actual[0]:
+                return jsonify({"mensaje": f"El cupo no puede ser menor que los {actual[0]} estudiantes registrados. Actualiza primero la cantidad de estudiantes."}), 400
             cursor.execute("""
                 UPDATE public.grupos
                 SET periodo=%s, codigo=%s, id_asignatura=%s,
                     codigo_asignatura=%s, cupo_maximo=%s
                 WHERE id_grupo=%s;
             """, (periodo, codigo, id_asignatura, codigo_asignatura, cupo, id_grupo))
-            if cursor.rowcount == 0:
-                return jsonify({"mensaje": "El grupo no existe."}), 404
         conexion.commit()
         return jsonify({"mensaje": "Grupo actualizado correctamente."}), 200
     except Exception:
@@ -524,6 +535,43 @@ def actualizar_grupo_gestion(id_grupo):
             conexion.rollback()
         app.logger.exception("Error al actualizar grupo")
         return jsonify({"mensaje": "No fue posible actualizar el grupo. Verifica que no exista un grupo duplicado para esa asignatura y periodo."}), 500
+    finally:
+        if conexion is not None:
+            conexion.close()
+
+
+@app.route("/api/gestion-grupos/<int:id_grupo>/estudiantes", methods=["PATCH"])
+@requiere_permiso("gestionar_grupos")
+def registrar_cantidad_estudiantes(id_grupo):
+    # HU14: registrar / actualizar cuántos estudiantes tiene un grupo.
+    cantidad = (request.get_json(silent=True) or {}).get("cantidad_estudiantes")
+    if not isinstance(cantidad, int) or isinstance(cantidad, bool) or cantidad < 0:
+        return jsonify({"mensaje": "La cantidad de estudiantes debe ser un número entero igual o mayor que 0."}), 400
+    conexion = None
+    try:
+        conexion = obtener_conexion()
+        with conexion.cursor() as cursor:
+            cursor.execute("SELECT cupo_maximo, activo FROM public.grupos WHERE id_grupo=%s FOR UPDATE;", (id_grupo,))
+            fila = cursor.fetchone()
+            if fila is None:
+                return jsonify({"mensaje": "El grupo no existe."}), 404
+            cupo, activo = fila
+            if not activo:
+                return jsonify({"mensaje": "El grupo está inactivo. Actívalo para actualizar sus estudiantes."}), 409
+            if cantidad > cupo:
+                return jsonify({"mensaje": f"La cantidad ({cantidad}) supera el cupo máximo del grupo ({cupo})."}), 400
+            cursor.execute("""
+                UPDATE public.grupos
+                SET cantidad_estudiantes=%s, cantidad_actualizada_en=CURRENT_TIMESTAMP
+                WHERE id_grupo=%s;
+            """, (cantidad, id_grupo))
+        conexion.commit()
+        return jsonify({"mensaje": "Cantidad de estudiantes actualizada.", "cantidad_estudiantes": cantidad, "cupo_maximo": cupo}), 200
+    except Exception:
+        if conexion:
+            conexion.rollback()
+        app.logger.exception("Error al registrar la cantidad de estudiantes")
+        return jsonify({"mensaje": "No fue posible actualizar la cantidad de estudiantes."}), 500
     finally:
         if conexion is not None:
             conexion.close()
