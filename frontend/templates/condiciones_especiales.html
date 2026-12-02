@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block titulo %}Condiciones Especiales | AulaSyn{% endblock %}
+
+{% block encabezado %}Condiciones Especiales{% endblock %}
+
+{% block estilos %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/condiciones_especiales.css') }}">
+{% endblock %}
+
+{% block contenido %}
+<section class="ce-contenedor">
+
+    <div class="ce-intro">
+        <div>
+            <h2>Condiciones especiales de los estudiantes</h2>
+            <p>Registra las necesidades de cada estudiante para asignarle salones adecuados.</p>
+        </div>
+        <p class="ce-aviso">Información sensible: cada consulta y cada cambio queda registrado con tu usuario.</p>
+    </div>
+
+    <div class="ce-layout">
+
+        <!-- Lista de estudiantes -->
+        <aside class="ce-panel ce-lista">
+            <input id="ce-buscar" type="search" maxlength="80"
+                   placeholder="Buscar estudiante..." aria-label="Buscar estudiante">
+            <label class="ce-check">
+                <input id="ce-solo" type="checkbox"> Solo con condiciones registradas
+            </label>
+            <ul id="ce-estudiantes" class="ce-estudiantes">
+                <li class="ce-vacio">Cargando estudiantes...</li>
+            </ul>
+        </aside>
+
+        <!-- Ficha del estudiante -->
+        <div class="ce-panel ce-ficha" id="ce-ficha">
+            <div class="ce-vacio ce-ficha-vacia" id="ce-ficha-vacia">
+                Selecciona un estudiante para ver o registrar sus condiciones.
+            </div>
+
+            <div id="ce-detalle" hidden>
+                <div class="ce-ficha-cabecera">
+                    <div>
+                        <h3 id="ce-nombre"></h3>
+                        <p id="ce-datos"></p>
+                    </div>
+                    <button type="button" class="ce-boton principal" id="ce-nueva">+ Registrar condición</button>
+                </div>
+
+                <div class="ce-tabla-wrap">
+                    <table class="ce-tabla">
+                        <thead>
+                            <tr>
+                                <th>Condición</th>
+                                <th>Requisito de espacio</th>
+                                <th>Observación</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ce-condiciones"></tbody>
+                    </table>
+                </div>
+
+                <h4 class="ce-subtitulo">Historial de accesos y cambios</h4>
+                <ul id="ce-historial" class="ce-historial"></ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Modal registrar / editar -->
+<div class="ce-modal-fondo" id="ce-modal" aria-hidden="true">
+    <form class="ce-modal" id="ce-form" novalidate>
+        <div class="ce-modal-cabecera">
+            <h2 id="ce-modal-titulo">Registrar condición</h2>
+            <button type="button" id="ce-cerrar" aria-label="Cerrar">×</button>
+        </div>
+
+        <input type="hidden" id="ce-id">
+
+        <label>Condición
+            <select id="ce-condicion" required></select>
+        </label>
+
+        <label>Requisito de espacio
+            <input id="ce-requisito" maxlength="200"
+                   placeholder="Ej.: salón en primer piso o con acceso por rampa">
+        </label>
+
+        <label>Observación
+            <textarea id="ce-observacion" rows="4" maxlength="500"
+                      placeholder="Describe la necesidad (opcional; obligatoria si eliges «Otra condición»)"></textarea>
+            <small id="ce-contador">0 / 500</small>
+        </label>
+
+        <p class="ce-error" id="ce-error" role="alert" hidden></p>
+
+        <div class="ce-modal-acciones">
+            <button type="button" class="ce-boton secundario" id="ce-cancelar">Cancelar</button>
+            <button type="submit" class="ce-boton principal">Guardar</button>
+        </div>
+    </form>
+</div>
+
+<div class="ce-notificacion" id="ce-notificacion" role="status"></div>
+
+<script src="{{ url_for('static', filename='js/condiciones_especiales.js') }}" defer></script>
+{% endblock %}
