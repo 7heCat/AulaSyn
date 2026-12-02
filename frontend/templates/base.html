@@ -69,6 +69,14 @@
                     <span>Gestión de Salones</span>
                 </a>
 
+                {% if session.get('rol') == 'coordinador' %}
+                <a href="{{ url_for('condiciones_estudiantes.pagina_condiciones_especiales') }}"
+                   class="opcion-menu {% if request.path == '/condiciones-especiales' %}activa{% endif %}">
+                    <span class="icono-menu">✚</span>
+                    <span>Condiciones Especiales</span>
+                </a>
+                {% endif %}
+
                 {% if session.get('rol') in ['administrador', 'coordinador'] %}
                 <a href="{{ url_for('pagina_programas_academicos') }}"
                    class="opcion-menu {% if request.path == '/programas-academicos' %}activa{% endif %}">
